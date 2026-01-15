@@ -1,0 +1,167 @@
+% --- UNIVERSAL PREAMBLE BLOCK ---
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, top=2.5cm, bottom=2.5cm, left=2cm, right=2cm]{geometry}
+\usepackage{fontspec}
+
+\usepackage[romanian, english, bidi=basic, provide=*]{babel}
+
+\babelprovide[import, onchar=ids fonts]{romanian}
+\babelprovide[import, onchar=ids fonts]{english}
+
+% Set default/Latin font to Sans Serif (Noto Sans)
+\babelfont{rm}{Noto Sans}
+
+% Add because mixed languages might need list adjustments
+\usepackage{enumitem}
+\setlist[itemize]{label=-}
+
+% --- SMART PACKAGE LOADING ---
+\usepackage{amsmath}    % For math environments
+\usepackage{booktabs}   % For professional tables
+\usepackage{graphicx}   % For images (standard)
+\usepackage{xcolor}     % For colored links if needed
+\usepackage{hyperref}   % Must be loaded last
+
+% --- DOCUMENT INFO ---
+\title{YOLO, Detectron2, and VLM Analysis}
+\author{Report Draft}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Detectron2 Architecture}
+\url{https://github.com/facebookresearch/detectron2?tab=readme-ov-file}
+
+\subsection{About}
+Detectron2 is not a single "monolithic" neural network; it is a modular framework composed of several distinct sub-architectures that work together. However, they do not simply run one after another as independent tasks. They are heavily optimized to share computations, making the system much faster than running three separate neural networks.
+
+\subsection{Computer Vision Tasks}
+The Detectron2 model can perform several computer vision tasks, including:
+\begin{itemize}
+    \item \textbf{Object Detection:} Identifying and localizing objects with bounding boxes.
+    \item \textbf{Semantic Segmentation:} Assigning each pixel in an image a class label for precise delineation and understanding of a scene’s objects and regions.
+    \item \textbf{Instance Segmentation:} Identifying and delineating individual objects within an image, assigning a label to each instance, and outlining boundaries.
+    \item \textbf{Panoptic Segmentation:} Combining semantic and instance segmentation, providing a more in-depth analysis of the scene by labeling each object instance and background regions by class.
+    \item \textbf{Keypoint Detection:} Identifying and localizing points or features of interest within an image.
+    \item \textbf{DensePose Estimation:} Assigning dense relations between points on the surface of objects and pixels in an image for a detailed understanding of object geometry and texture.
+\end{itemize}
+
+In summary: The "many outputs" you see are because the image is a collage of 4--5 different models running on the same input. When you run Detectron2 yourself, you typically pick one of these tasks (e.g., just Instance Segmentation) unless you run multiple models sequentially.
+
+\section{Visual Outputs (Teaser Collage)}
+The official Detectron2 teaser collage demonstrates that the library can perform multiple different computer vision tasks. The outputs depend on which specific model architecture is selected.
+
+\begin{description}
+    \item[Object Detection (Bounding Boxes):] \hfill \\
+    \textit{Visual:} Rectangular boxes around objects (e.g., people, cars). \\
+    \textit{Output Data:} Coordinates $(x_1, y_1, x_2, y_2)$, a class label (e.g., "person"), and a confidence score (e.g., "99\%").
+
+    \item[Instance Segmentation (Masks):] \hfill \\
+    \textit{Visual:} Colorful overlays that trace the exact pixel outline of each object inside the bounding box. \\
+    \textit{Output Data:} A binary mask (grid of 0s and 1s) indicating exactly which pixels belong to that specific object.
+
+    \item[Keypoint Detection (Pose Estimation):] \hfill \\
+    \textit{Visual:} "Stick figure" skeletons drawn on people, showing joints like elbows, knees, and eyes. \\
+    \textit{Output Data:} $(x, y)$ coordinates for specific body joints.
+
+    \item[Panoptic Segmentation:] \hfill \\
+    \textit{Visual:} The entire scene is colored. It combines "stuff" (backgrounds like roads, sky, grass) and "things" (countable objects like people, cars). \\
+    \textit{Output Data:} A single map where every pixel in the image is assigned a class label and an instance ID.
+
+    \item[DensePose:] \hfill \\
+    \textit{Visual:} People look like 3D models with a blue/purple gradient grid. \\
+    \textit{Output Data:} Maps every pixel of a human body to a 3D surface coordinate $(U, V)$ on a template body model, allowing for 3D understanding from a 2D image.
+\end{description}
+
+\section{3D-Aware Capabilities}
+Detectron2 supports extensions for 3D-aware tasks:
+\begin{itemize}
+    \item \textbf{DensePose:} Maps pixels to 3D surface coordinates (UV), providing shape geometry rather than scene depth.
+    \item \textbf{Custom Extensions:} Research projects like Mesh R-CNN build upon Detectron2 to predict 3D meshes.
+\end{itemize}
+
+\subsection{DensePose Use Cases}
+DensePose is primarily used for tasks that require mapping pixels of a 2D human image to a 3D surface-based representation (UV coordinates). Common use cases include:
+\begin{itemize}
+    \item \textbf{Augmented Reality (AR):} Applying textures or effects directly onto skin or clothing.
+    \item \textbf{Virtual Fashion:} Facilitating "virtual try-on" systems.
+    \item \textbf{Motion Capture:} Extracting markerless 3D animation data.
+    \item \textbf{Behavior Analysis:} Understanding fine-grained human activities.
+\end{itemize}
+
+\subsection{Mesh R-CNN and Distance Estimation}
+\url{https://medium.com/@davidli2881/mesh-r-cnn-3d-shape-prediction-3fe82b2b1a72}
+
+\textit{Can Mesh R-CNN detect the distance to that object?} \\
+Technically, yes, but it is an estimation, not a direct measurement. Mesh R-CNN is a 3D reconstruction framework extending Mask R-CNN. It outputs a 3D Mesh consisting of vertices $(x, y, z)$ defined in the camera coordinate system.
+
+\paragraph{How Mesh R-CNN Estimates Distance (Depth):}
+\begin{itemize}
+    \item \textbf{Output:} The model predicts the 3D shape (mesh) of an object. Each vertex has a Z-coordinate (depth).
+    \item \textbf{Calculation:} Distance is calculated by averaging the Z-values of all vertices in the object's mesh. The Z value is the distance from the camera plane.
+    \item \textbf{Limitation (Monocular Vision):} It estimates distance from a single image based on learned prior knowledge. Accurate estimation requires proper camera intrinsic parameters (focal length).
+\end{itemize}
+\textit{Summary:} It provides 3D coordinates from which you can derive distance, but it is a learned prediction and less accurate than LiDAR.
+
+\subsection{DensePose Limitations}
+\textit{DensePose nu anuta daca...} (Note: Source text cuts off here).
+
+DensePose is insufficient for a general scene-aware AI because it is strictly limited to human analysis and lacks metric depth. It cannot detect obstacles like walls, curbs, or vehicles. However, it is valuable as a specialized \textbf{Social Awareness module} (e.g., "Is this person facing me?", "Are they shaking hands?").
+
+For a complete solution, one should combine:
+\begin{enumerate}
+    \item DensePose (Social cues)
+    \item Monocular Depth (Obstacle avoidance)
+    \item Panoptic Segmentation (Surroundings recognition)
+\end{enumerate}
+
+\section{Hybrid Architecture \& Performance}
+\subsection{YOLOv8 vs. Faster R-CNN}
+\textit{Verdict:} YOLO Wins Unanimously for mobile.
+\begin{itemize}
+    \item \textbf{Source:} \textit{Ultralytics YOLO Evolution} (Terven et al., arXiv 2025). YOLOv8n (640 px) delivers $\approx 37.3\%$ mAP at $\sim 80.4$ ms per image on CPU.
+    \item \textbf{Source:} \textit{Analysis of the performance of Faster R-CNN and YOLOv8...} (Ezzeddini et al., 2024). Faster R-CNN suffers from slower processing speeds and increased computational complexity.
+\end{itemize}
+Faster R-CNN runs at $<5$ FPS on mobile CPUs. YOLOv8n is feasible but requires NPU acceleration (TFLite/INT8 or CoreML) to hit 30 FPS.
+
+\subsection{VLM vs. Object Detection}
+\textit{Hypothesis:} Running a VLM (like SmolVLM or MobileVLM) locally is feasible for real-time awareness. \\
+\textit{Verdict:} \textbf{Rejected for Real-Time.} VLMs measure performance in tokens per second, not FPS.
+
+\begin{itemize}
+    \item \textbf{Meituan-AutoML (2024):} "State-of-the-art performance of 21.5 tokens/sec (CPU) and 65.3 tokens/sec (GPU)." \\
+    \textit{Interpretation:} O viteză de 21.5 token-uri pe secundă înseamnă că generarea unei descrieri scurte durează aproximativ o secundă, ceea ce este inacceptabil pentru evitarea obstacolelor în timp real (sub 50ms).
+    
+    \item \textbf{OnePlus 13R Case Study (arXiv 2025):} "16-bit integer variant exhibits very poor performance (high latency)." \\
+    \textit{Interpretation:} Implementarea VLM-urilor pe mobil întâmpină probleme majore de latență și necesită cuantizare agresivă (INT4/INT8).
+\end{itemize}
+
+\section{Training Experiment: YOLOv8s}
+\subsection{Overview}
+This experiment focused on training a YOLOv8s (Small) model to detect objects within the Sanpo dataset, fine-tuned on COCO weights.
+\begin{itemize}
+    \item \textbf{Dataset:} 18,019 images (Train), 2,252 (Val).
+    \item \textbf{Classes (0--8):} Person, Bicycle, Car, Motorcycle, Bus, Truck, Traffic Light, Traffic Sign, Pole.
+\end{itemize}
+
+\subsection{Training Configuration}
+\textit{Note: "nu cred ca e relevant pentru clienti" (I don't think this is relevant for clients).}
+\begin{itemize}
+    \item \textbf{Epochs:} 100
+    \item \textbf{Optimizer:} SGD (Momentum 0.9, LR 0.01)
+    \item \textbf{Batch Size:} 16
+    \item \textbf{Strategy:} Early Stopping (Patience 10). Training was interrupted but resumed effectively from epoch 87.
+\end{itemize}
+
+\subsection{Metrics Achieved}
+\textit{Note: "Compara cu modelul default, si aici zici de ce ai ales modelul default."}
+The final model achieved:
+\begin{itemize}
+    \item mAP @ 50\% IoU: \textbf{0.338}
+    \item mAP @ 50-95\% IoU: \textbf{0.228}
+\end{itemize}
+Analysis revealed a correlation between class frequency and accuracy (High performance on Traffic Signs; lower on Bicycles/Trucks).
+
+\end{document}

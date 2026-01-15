@@ -1,0 +1,163 @@
+% --- UNIVERSAL PREAMBLE BLOCK ---
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, top=2.5cm, bottom=2.5cm, left=2cm, right=2cm]{geometry}
+\usepackage{fontspec}
+
+\usepackage[romanian, english, bidi=basic, provide=*]{babel}
+
+\babelprovide[import, onchar=ids fonts]{romanian}
+\babelprovide[import, onchar=ids fonts]{english}
+
+% Set default/Latin font to Sans Serif (Noto Sans)
+\babelfont{rm}{Noto Sans}
+
+% Add because mixed languages might need list adjustments
+\usepackage{enumitem}
+\setlist[itemize]{label=-}
+
+% --- SMART PACKAGE LOADING ---
+\usepackage{booktabs}   % For professional tables
+\usepackage{url}        % For basic URL handling
+\usepackage{hyperref}   % Must be loaded last
+
+% --- DOCUMENT INFO ---
+\title{SmolVLM Training and Fine-Tuning Log}
+\author{Experimental Notes}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{SmolVLM-500M-Instruct}
+\url{https://arxiv.org/pdf/2504.05299} \\
+\textbf{Dataset:} \texttt{blind-people-scene-descriptions} \\
+\textbf{Model:} SmolVLM - small yet mighty Vision Language Model
+
+Evaluation command:
+\begin{verbatim}
+python run.py --data <benchmarks> --model SmolVLM --work-dir <output_directory>
+\end{verbatim}
+
+\section{Proof of Concept: Phase 1}
+During the initial training phase, resource utilization stabilized at 9.7 GB of VRAM and 8.1 GB of RAM.
+\begin{itemize}
+    \item \textbf{Optimization:} Reduced \texttt{BATCH\_SIZE} from 4 to 2. Increased \texttt{GRADIENT\_ACCUMULATION\_STEPS} from 4 to 8. Enabled \texttt{gradient\_checkpointing=True}.
+    \item \textbf{Result:} Training completed over 10 epochs.
+\end{itemize}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Training Metrics (Phase 1)}
+    \begin{tabular}{ccc}
+        \toprule
+        \textbf{Epoch} & \textbf{Training Loss} & \textbf{Validation Loss} \\
+        \midrule
+        1 & 18.6082 & 18.3369 \\
+        2 & 17.3635 & 15.7782 \\
+        3 & 13.5739 & 10.8691 \\
+        4 & 7.9759 & 3.7890 \\
+        5 & 1.4658 & 0.3183 \\
+        6 & 0.2174 & 0.1434 \\
+        7 & 0.1343 & 0.1196 \\
+        8 & 0.1162 & 0.1077 \\
+        9 & 0.1068 & 0.1017 \\
+        10 & 0.1022 & 0.0993 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\textbf{Key Metrics:}
+\begin{itemize}
+    \item Mean Training Loss: 5.9664
+    \item Total Training Time: 0.84 hours
+    \item Final Validation Loss: 0.0993
+\end{itemize}
+
+\section{Phase 2: Strategies to Combat Overfitting}
+System usage: 5.8--7.5 GB System Memory, 8.5 GB GPU Memory. \\
+Adjustments made to \texttt{etapa2\_finetune\_smolvlm\_v2.ipynb}:
+
+\begin{enumerate}
+    \item \textbf{Restrict LoRA Adapter Capacity}
+    \begin{itemize}
+        \item \textit{Change:} Reduce rank ($r=16 \to 8$) and scaling factor ($\alpha=32 \to 16$).
+        \item \textit{Rationale:} Lower rank compels the model to capture generalized features rather than memorizing.
+    \end{itemize}
+    
+    \item \textbf{Enhance Regularization}
+    \begin{itemize}
+        \item \textit{Change:} Increase dropout ($0.05 \to 0.1$).
+        \item \textit{Rationale:} Randomly deactivates neurons to prevent overly specialized connections.
+    \end{itemize}
+    
+    \item \textbf{Moderate Learning Speed}
+    \begin{itemize}
+        \item \textit{Change:} Lower learning rate ($2e^{-4} \to 5e^{-5}$).
+    \end{itemize}
+    
+    \item \textbf{Curtail Training Duration}
+    \begin{itemize}
+        \item \textit{Change:} Reduce epochs ($10 \to 5$). Added \texttt{weight\_decay=0.01}.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Improvements vs. Base Model}
+The fine-tuned model prioritized safety-relevant text.
+\begin{itemize}
+    \item \textbf{Base Model:} Focused on background sign ("Cadwell Park").
+    \item \textbf{Fine-Tuned Model:} Focused on foreground warning ("Noise Testing Area").
+\end{itemize}
+\textit{Why this matters:} This aligns with the "Blind Assistant" use case by prioritizing potential hazards.
+
+\section{Checkpoint Content Breakdown}
+Standard LoRA fine-tuning files found in \texttt{checkpoint-1000}:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Checkpoint Files}
+    \begin{tabular}{lp{6cm}l}
+        \toprule
+        \textbf{File Name} & \textbf{Purpose} & \textbf{Size (Ex)} \\
+        \midrule
+        adapter\_model.safetensors & The actual LoRA weights (learned adapters). Essential for inference. & 8.37 MB \\
+        adapter\_config.json & Configuration defining LoRA parameters. & N/A \\
+        optimizer.pt & State of the optimizer. Allows exact training resumption. & 16.9 MB \\
+        scheduler.pt & State of the learning rate scheduler. & N/A \\
+        rng\_state.pth & Random number generator states. & N/A \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Issues and Debugging Notes}
+\textit{Original Note:} "Am ramaas fara emmorie, si nici nu s-a salvat modelul. simplu. zici exact ce ai facut. Poti sa mai scrii si de ce ai out of memory, si cum vei remedia aceasta situatie."
+(Translation context: Ran out of memory, model didn't save. Need to explain exactly what happened and how to fix OOM.)
+
+\subsection{Resource Allocation (2 x T4 GPUs)}
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{lcc}
+        \toprule
+        \textbf{Component} & \textbf{Current Usage} & \textbf{Maximum Capacity} \\
+        \midrule
+        GPU Memory 1 & 11.7 GiB & 15 GB \\
+        GPU Memory 2 & 3 GiB & 15 GB \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{SmolVLM2-500M-Video-Instruct Limitations}
+\url{https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct} \\
+\url{https://arxiv.org/pdf/2510.09608}
+
+For real-time safety, an \textbf{Image VLM} is currently the superior choice. Video VLMs introduce significant latency (processing frame buffers) and exceed wearable hardware constraints.
+
+\textbf{Recommendation:}
+\begin{itemize}
+    \item \textbf{Primary:} Use a fast Image VLM (MobileVLM/Moondream) at 0.5--1 FPS for general scene description.
+    \item \textbf{Secondary:} Combine with a lightweight, non-VLM object tracker (YOLO or Optical Flow) for instant movement detection.
+\end{itemize}
+
+\textit{Critical Note:} An Image VLM does not know speed. If you rely solely on it, the user might be hit before the model finishes the sentence.
+
+\end{document}

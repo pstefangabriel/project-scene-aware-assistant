@@ -1,0 +1,7 @@
+node_modules/
+.expo/
+dist/
+.bundle/
+.expo-shared/
+# Mac
+.DS_Store

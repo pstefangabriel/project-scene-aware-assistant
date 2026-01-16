@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "BlindAppRN",
+    "slug": "blindapp-react-native",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "sdkVersion": "54.0.0",
+    "platforms": ["ios", "android", "web"],
+    "assetBundlePatterns": ["**/*"],
+    "ios": {"supportsTablet": true},
+    "android": {"permissions": ["CAMERA"], "package": "com.example.blindapprn"},
+    "extra": {
+      "OBJECTS_URL": "http://192.168.0.102:8000/detect",
+      "OCR_URL": "https://api.ocr.space/parse/image",
+      "OCR_API_KEY": "helloworld",
+      "SPEECH_LANG": "en-US",
+      "HF_API_TOKEN": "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",
+      "USE_MOONDREAM": false,
+      "MOONDREAM_MODEL": "vikhyatk/moondream2",
+      "VOICE_STT_MODEL": "distil-whisper/distil-large-v2",
+      "VOICE_COMMAND_MODEL": "microsoft/Phi-3-mini-4k-instruct"
+    }
+  }
+}

@@ -1,4 +1,10 @@
-# Real-Time Scene-Aware Assistant for Blind People using TinyVLM  
+# Real-Time Scene-Aware Assistant for Blind People using TinyVLM 
+## Componenta echipei
+Pintilie	Stefan-Gabriel	IR	MIRPR	
+Prodan	Robert-Alexandru	IR	MIRPR	
+Sandru	Stefan-Tiberius	    IR	MIRPR	
+Sampalean	Sorin-Ioan	    IE	PPI
+Cotîrlă	Darius-Alexandru	IE	PPI
 ## Descrierea problemei  
 Persoanele cu deficienţe de vedere se confruntă cu limitări serioase în navigarea independentă, percepţia mediului înconjurător şi interacţiunea cu spaţii necunoscute sau dinamice (ex. urbane, clădiri, trotuare, zone pietonale). Scopul acestui proiect este să dezvolte un sistem de asistenţă vizuală în timp real, bazat pe inteligenţă artificială, care să genereze *descrieri ale scenei* – incluzând elemente statice şi dinamice – şi să permită utilizatorului să interacţioneze mai complet şi mai sigur cu mediul înconjurător.
 
